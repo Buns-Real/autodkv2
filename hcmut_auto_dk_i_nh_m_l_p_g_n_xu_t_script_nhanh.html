@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0756CF" />
+  <title>HCMUT Auto-DK · Đổi nhóm lớp gọn, xuất script nhanh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#0756CF',
+              hover: '#0647AC',
+              soft: '#EFF6FF',
+              border: '#BFDBFE'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F8FAFC; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-blue-100 selection:text-[#0756CF]">
+
+  <!-- Khay thông báo phản hồi nhanh góc trên bên phải -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Header tối giản chuẩn HCMUT Planner -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0756CF] text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">HCMUT Auto-DK · Đổi Môn</h1>
+          <p class="text-xs text-slate-500 truncate">Lịch học gọn, tránh trùng tiết &amp; tự động ấn nút Đổi môn</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnDownloadHtml" type="button" title="Tải tệp HTML về máy để mở trực tiếp hoặc đưa lên web" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:scale-[0.99] text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span class="hidden sm:inline">Tải file .html</span>
+        </button>
+
+        <button id="btnHeaderCopy" type="button" class="px-4 py-2.5 rounded-xl bg-[#0756CF] hover:bg-[#0647AC] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+          </svg>
+          <span id="headerCopyText">Sao chép Script Đổi Môn</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Không gian làm việc 2 cột gọn gàng (max-width 1280px) -->
+  <main class="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- ======================================================================= -->
+    <!-- CỘT TRÁI: NHẬP DỮ LIỆU & DANH SÁCH MÔN (5/12 CỘT)                       -->
+    <!-- ======================================================================= -->
+    <div class="lg:col-span-5 flex flex-col gap-5">
+
+      <!-- 1A. Dán nhanh từ MyBK -->
+      <section class="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-sm font-semibold text-slate-900">Dán nhanh từ MyBK</h2>
+          <span class="text-[11px] text-slate-400">Hỗ trợ bảng copy hoặc dòng ngắn</span>
+        </div>
+
+        <textarea id="pasteInput" rows="3" placeholder="Dán nguyên bảng từ MyBK (VD: 1SP1073 - Pháp luật đại cương3.0 ... CC05 ... Thứ 5 - - - - - - 7 8...)&#10;Hoặc gõ gọn: SP1073 CC05 T5:7-8" class="w-full p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#0756CF] focus:ring-2 focus:ring-blue-500/15 focus:outline-none font-mono text-xs text-slate-800 placeholder-slate-400 leading-relaxed transition"></textarea>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button id="btnParseCommit" type="button" class="px-3.5 py-2 rounded-xl bg-[#0756CF] hover:bg-[#0647AC] text-white text-xs font-semibold transition cursor-pointer">
+            Nạp lịch
+          </button>
+          <button id="btnLoadSample" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium transition cursor-pointer">
+            Nạp mẫu 8 môn
+          </button>
+          <button id="btnClearAll" type="button" class="ml-auto px-2.5 py-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs font-medium transition cursor-pointer">
+            Xóa tất cả
+          </button>
+        </div>
+      </section>
+
+      <!-- 1B. Thêm môn thủ công -->
+      <section class="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-xs">
+        <h2 class="text-sm font-semibold text-slate-900 mb-3">Thêm môn cần đổi</h2>
+
+        <form id="manualAddForm" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="inputMaMon" class="block text-xs font-medium text-slate-600 mb-1">Mã môn đã ĐK</label>
+              <input id="inputMaMon" type="text" required placeholder="VD: SP1073" class="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#0756CF] focus:ring-2 focus:ring-blue-500/15 focus:outline-none font-mono text-xs uppercase text-slate-900 placeholder-slate-400" />
+            </div>
+            <div>
+              <label for="inputNhomLop" class="block text-xs font-medium text-slate-600 mb-1">Nhóm muốn đổi sang</label>
+              <input id="inputNhomLop" type="text" required placeholder="VD: CC05, CC09_CC17" class="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#0756CF] focus:ring-2 focus:ring-blue-500/15 focus:outline-none font-mono text-xs uppercase text-slate-900 placeholder-slate-400" />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="selectDay" class="text-xs font-medium text-slate-600">Thứ:</label>
+                <select id="selectDay" class="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] text-xs font-medium text-slate-800 focus:border-[#0756CF] focus:outline-none">
+                  <option value="2">Thứ 2</option>
+                  <option value="3">Thứ 3</option>
+                  <option value="4">Thứ 4</option>
+                  <option value="5">Thứ 5</option>
+                  <option value="6">Thứ 6</option>
+                  <option value="7">Thứ 7</option>
+                  <option value="8">Chủ nhật</option>
+                </select>
+              </div>
+              <span id="selectedPeriodsLabel" class="font-mono text-xs font-medium text-[#0756CF]">Tiết 2–4</span>
+            </div>
+
+            <div>
+              <div class="text-[11px] text-slate-500 mb-1.5">Chọn tiết học (1 – 16):</div>
+              <div id="periodPillsGrid" class="flex flex-wrap gap-1"></div>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#0756CF] hover:bg-[#0647AC] text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+            + Thêm vào danh sách đổi
+          </button>
+        </form>
+      </section>
+
+      <!-- 1C. Danh sách môn (N) -->
+      <section class="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-900">Danh sách môn cần đổi (<span id="courseCountLabel">0</span>)</h2>
+          <span id="conflictSummaryPill" class="hidden px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold">Có trùng tiết</span>
+        </div>
+
+        <div id="courseListContainer" class="space-y-2 max-h-[420px] overflow-y-auto pr-0.5"></div>
+      </section>
+
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- CỘT PHẢI: THỜI KHÓA BIỂU DỰ KIẾN & SCRIPT CONSOLE MYBK (7/12 CỘT)       -->
+    <!-- ======================================================================= -->
+    <div class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- 2A. Thời khóa biểu dự kiến -->
+      <section class="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 mb-3">
+          <h2 class="text-sm font-semibold text-slate-900">Thời khóa biểu dự kiến</h2>
+          <p id="timetableStatsLine" class="text-xs font-medium text-slate-500">0 môn · 0 ngày học · Không trùng lịch</p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+          <div id="timetableGridWrap" class="min-w-[540px]"></div>
+        </div>
+      </section>
+
+      <!-- 2B. Script chạy trên Console MyBK -->
+      <section class="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Script Đổi Môn chạy trên Console MyBK</h2>
+            <p class="text-xs text-slate-500">Tự ấn nút Đổi môn (hieuChinhKetQuaDangKyForm.action), chọn nhóm mới &amp; cảnh báo 3 lớp</p>
+          </div>
+          <button id="btnPanelCopy" type="button" class="px-3.5 py-2 rounded-xl bg-[#0756CF] hover:bg-[#0647AC] text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span id="panelCopyText">Sao chép Script</span>
+          </button>
+        </div>
+
+        <!-- Ghi chú hướng dẫn 3 bước gọn gàng -->
+        <div class="mb-3 p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-slate-700 leading-relaxed">
+          <strong class="text-[#0756CF]">Cơ chế tự động hóa chuẩn MyBK:</strong>
+          1. Mở trang <code class="px-1 py-0.5 rounded bg-white text-[#0756CF] font-mono text-[11px] border border-blue-200">dangKyMonHocForm.action</code> →
+          2. Nhấn <kbd class="px-1.5 py-0.5 rounded bg-white text-slate-800 font-mono text-[11px] border border-blue-200">F12</kbd> chọn <strong>Console</strong>, dán mã &amp; nhấn <strong>Enter</strong> →
+          3. Bấm <strong>▶ Bắt đầu đổi môn</strong>. Script tự bấm nút <strong>⇄</strong> (nằm giữa số tín chỉ và thùng rác), đọc bảng <code class="px-1 py-0.5 rounded bg-white text-[#0756CF] font-mono text-[11px] border border-blue-200">hieuChinhKetQuaDangKyForm.action</code>, kiểm tra sĩ số &amp; bấm <strong>Chuyển nhóm</strong>; nếu đầy lớp hoặc lỗi sẽ báo biểu ngữ đỏ &amp; tiếng bíp ngay.
+        </div>
+
+        <textarea id="generatedCodeArea" readonly spellcheck="false" rows="13" class="w-full p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0756CF] focus:outline-none font-mono text-[11.5px] leading-relaxed text-slate-800 resize-y"></textarea>
+      </section>
+
+    </div>
+
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'hcmut_autodk_planner_v3_courses';
+
+      const SAMPLE_8_RAW = `Danh sách đã đăng ký
+1SP1073 - Pháp luật đại cương3.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC05\t101/130\tV\tCC05\t"Chưa/Đang phân công"\t\t\t130\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 5\t- - - - - - 7 8 - - - - - - - -\tB4-406\t1\t\t123--678---2-45678901---------
+2PE1047 - Võ(Vovi.,Kar.,Taew.)(hp20.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC07\t60/60\tV\tCC07\t"Chưa/Đang phân công"\t\t\t60\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 5\t- - - - - - - - - 10 11 12 - - - -\tB12-SAN1\t1\t\t123--678---2-45678901---------
+3MI1003 - Giáo dục quốc phòng0.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+A02\t2403/100\tV\tA02\t"Chưa/Đang phân công"\t\t\t100\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 7\t1 2 3 4 5 - - - - - - - - - - -\tTTGDQP\t1\t\t--------901-------------------
+Chủ nhật\t- - - - - - 7 8 9 10 11 12 - - - -\tTTGDQP\t1\t\t--------901-------------------
+4CH1003 - Hóa đại cương3.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC09_CC17\t35/35\tTA\tCC09\t\tCC17\t\t70\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 5\t- 2 3 - - - - - - - - - - - - -\tC6-402\t1\t\t123--678---2-45678901---------
+Thứ 6\t- 2 3 4 5 6 - - - - - - - - - -\tB2-406\t1\tx\t-------------4567-------------
+5SK1003 - Kỹ năng quản lý bản thân0.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC39\t17/30\tV\tCC39\t\t\t\t30\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 4\t- - - - - - - - - 10 11 12 - - - -\tC5-404\t1\t\t123--67-----------------------
+6PH1005 - Vật lý 24.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC08\t80/80\tTA\tCC08\t\t\t\t80\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 4\t- - - - - - 7 8 9 - - - - - - -\tB1-306\t1\t\t123--678---2-45678901---------
+7MT1005 - Giải tích 24.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC17\t100/120\tTA\tCC17\t\t\t\t120\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 2\t- 2 3 4 - - - - - - - - - - - -\tC5-HOITRUONG\t1\t\t123--678---2-45678901---------
+8CO1003 - Nhập môn về lập trình3.0
+Nhóm lớp\tDK/ Sĩ số\tNgôn ngữ\tNhóm LT\tGiảng viên\tNhóm BT\tGiảng viên BT/TN\tSĩ số LT\t#
+CC01_CC02\t37/40\tTA\tCC01\t\tCC02\t\t80\t
+Thứ\tTiết\tPhòng\tCS\tBT/TN\tTuần học
+Thứ 2\t- - - - 5 6 - - - - - - - - - -\tC5-HOITRUONG\t1\t\t123--678---2-45678901---------
+Thứ 3\t- - - - - - - 8 9 10 11 12 - - - -\tB9-303\t1\tx\t-------------4-6-8-0----------`;
+
+      let courses = [];
+      let selectedManualPeriods = new Set([2, 3, 4]);
+
+      const DAY_LABELS = {
+        2: 'Thứ 2',
+        3: 'Thứ 3',
+        4: 'Thứ 4',
+        5: 'Thứ 5',
+        6: 'Thứ 6',
+        7: 'Thứ 7',
+        8: 'Chủ nhật'
+      };
+
+      const COURSE_PALETTE = [
+        { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-[#0756CF]' },
+        { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700' },
+        { bg: 'bg-violet-50', border: 'border-violet-200', text: 'text-violet-700' },
+        { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800' },
+        { bg: 'bg-cyan-50', border: 'border-cyan-200', text: 'text-cyan-700' },
+        { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700' },
+        { bg: 'bg-teal-50', border: 'border-teal-200', text: 'text-teal-700' },
+        { bg: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-700' }
+      ];
+
+      // =========================================================================
+      // LƯU TRỮ LOCALSTORAGE & THÔNG BÁO GIAO DIỆN
+      // =========================================================================
+      function saveCourses() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+        } catch {}
+      }
+
+      function loadCourses() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              courses = parsed;
+              return;
+            }
+          }
+        } catch {}
+        courses = parseRawScheduleInput(SAMPLE_8_RAW);
+        saveCourses();
+      }
+
+      function showToast(message, isError = false) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+
+        const el = document.createElement('div');
+        el.className = isError
+          ? 'pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium shadow-md transition-all duration-200'
+          : 'pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-medium shadow-md transition-all duration-200';
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = '✕';
+        closeBtn.className = 'text-slate-400 hover:text-slate-700 font-bold cursor-pointer';
+        closeBtn.addEventListener('click', () => el.remove());
+
+        el.append(textSpan, closeBtn);
+        container.prepend(el);
+
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function copyToClipboard(text, labelEl, defaultLabel) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch {}
+        document.body.removeChild(ta);
+
+        if (!ok && navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+
+        if (labelEl) {
+          labelEl.textContent = 'Đã sao chép!';
+          setTimeout(() => {
+            labelEl.textContent = defaultLabel;
+          }, 1800);
+        }
+        showToast('Đã sao chép Script Đổi Môn vào bộ nhớ tạm.');
+      }
+
+      function downloadSelfHtml() {
+        const clone = document.documentElement.cloneNode(true);
+        ['toastContainer', 'courseListContainer', 'timetableGridWrap', 'periodPillsGrid'].forEach((id) => {
+          const el = clone.querySelector('#' + id);
+          if (el) el.innerHTML = '';
+        });
+        const codeArea = clone.querySelector('#generatedCodeArea');
+        if (codeArea) codeArea.textContent = '';
+
+        const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Đã tải tệp index.html về máy!');
+      }
+
+      // =========================================================================
+      // BÓC TÁCH DỮ LIỆU TỪ MYBK HOẶC DÒNG NGẮN
+      // =========================================================================
+      function normalizePeriods(arr) {
+        return [...new Set(arr.map(Number).filter((n) => n >= 1 && n <= 16))].sort((a, b) => a - b);
+      }
+
+      function formatPeriodRange(periods) {
+        const sorted = normalizePeriods(periods);
+        if (sorted.length === 0) return '';
+        const ranges = [];
+        let start = sorted[0];
+        let prev = sorted[0];
+
+        for (let i = 1; i < sorted.length; i++) {
+          if (sorted[i] === prev + 1) {
+            prev = sorted[i];
+          } else {
+            ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+            start = sorted[i];
+            prev = sorted[i];
+          }
+        }
+        ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+        return `Tiết ${ranges.join(', ')}`;
+      }
+
+      function parsePeriodTokens(str) {
+        const nums = [];
+        const rangeRegex = /(\d{1,2})\s*[-–~]\s*(\d{1,2})/g;
+        let m;
+        let consumed = str;
+        while ((m = rangeRegex.exec(str)) !== null) {
+          const a = parseInt(m[1], 10);
+          const b = parseInt(m[2], 10);
+          if (a >= 1 && b <= 16 && a <= b) {
+            for (let p = a; p <= b; p++) nums.push(p);
+          }
+          consumed = consumed.replace(m[0], ' ');
+        }
+        const singleMatches = consumed.match(/\b(\d{1,2})\b/g) || [];
+        for (const tok of singleMatches) {
+          const n = parseInt(tok, 10);
+          if (n >= 1 && n <= 16) nums.push(n);
+        }
+        return normalizePeriods(nums);
+      }
+
+      function parseRawScheduleInput(rawText) {
+        const normalized = String(rawText || '').normalize('NFC');
+        const lines = normalized.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const result = [];
+        let current = null;
+
+        for (const line of lines) {
+          // 1. Dạng dòng gọn: "SP1073 CC05 T5:7-8" hoặc "CO1003 CC01_CC02 T2:5-6, T3:8-12"
+          const compactMatch = line.match(/^([A-Z]{2}\d{4})\s+([A-Z0-9_]{2,20})\s+((?:T[2-8]|CN)\s*:\s*[\d,\s\-–~]+)$/i);
+          if (compactMatch) {
+            const maMon = compactMatch[1].toUpperCase();
+            const nhom = compactMatch[2].toUpperCase();
+            const segs = compactMatch[3].split(/[,;]/);
+            const sessions = [];
+            for (const seg of segs) {
+              const dm = seg.trim().match(/^(T([2-8])|CN)\s*:\s*(.+)$/i);
+              if (!dm) continue;
+              const day = dm[2] ? parseInt(dm[2], 10) : 8;
+              const periods = parsePeriodTokens(dm[3]);
+              if (periods.length > 0) sessions.push({ day, periods });
+            }
+            result.push({
+              id: `${maMon}_${nhom}_${Math.random().toString(36).slice(2, 7)}`,
+              maMon,
+              nhom,
+              sessions
+            });
+            current = null;
+            continue;
+          }
+
+          // 2. Dòng tiêu đề môn trên MyBK: "1SP1073 - Pháp luật đại cương3.0" hoặc "SP1073 - ..."
+          const headerMatch = line.match(/^(?:\d+\s*)?([A-Z]{2}\d{4})\s*-\s*(.+)$/i);
+          if (headerMatch) {
+            if (current && current.nhom) result.push(current);
+            current = {
+              id: `${headerMatch[1].toUpperCase()}_${Math.random().toString(36).slice(2, 7)}`,
+              maMon: headerMatch[1].toUpperCase(),
+              nhom: '',
+              sessions: []
+            };
+            continue;
+          }
+
+          if (!current) continue;
+
+          // 3. Dòng thông tin nhóm lớp ngay dưới bảng header: "CC05\t101/130..." hoặc "CC09_CC17..."
+          if (!current.nhom) {
+            const groupMatch = line.match(/^([A-Z]{1,4}\d{2}(?:_[A-Z]{1,4}\d{2})?)\b/i);
+            if (groupMatch && !/^Thứ/i.test(line)) {
+              current.nhom = groupMatch[1].toUpperCase();
+              continue;
+            }
+          }
+
+          // 4. Dòng buổi học: "Thứ 5\t- - - - - - 7 8 - - - - - - - -\tB4-406..." hoặc "Chủ nhật\t..."
+          const sessionMatch = line.match(/^(Thứ\s*([2-7])|Chủ\s*nhật)\s+(.+)$/i);
+          if (sessionMatch) {
+            const day = sessionMatch[2] ? parseInt(sessionMatch[2], 10) : 8;
+            const firstCol = sessionMatch[3].split('\t')[0];
+            const periods = parsePeriodTokens(firstCol);
+            if (periods.length > 0) {
+              const dup = current.sessions.some(
+                (s) => s.day === day && s.periods.join(',') === periods.join(',')
+              );
+              if (!dup) current.sessions.push({ day, periods });
+            }
+          }
+        }
+
+        if (current && current.nhom) result.push(current);
+        return result;
+      }
+
+      // =========================================================================
+      // PHÁT HIỆN TRÙNG TIẾT & VẼ GIAO DIỆN DANH SÁCH + THỜI KHÓA BIỂU
+      // =========================================================================
+      function detectConflicts(list) {
+        const slotMap = new Map(); // "day_period" -> Set(courseId)
+        const conflictingCourseIds = new Set();
+        const conflictingSlots = new Set();
+
+        for (const c of list) {
+          for (const s of c.sessions || []) {
+            for (const p of s.periods || []) {
+              const key = `${s.day}_${p}`;
+              if (!slotMap.has(key)) slotMap.set(key, new Set());
+              slotMap.get(key).add(c.id);
+            }
+          }
+        }
+
+        for (const [key, ids] of slotMap.entries()) {
+          if (ids.size > 1) {
+            conflictingSlots.add(key);
+            for (const id of ids) conflictingCourseIds.add(id);
+          }
+        }
+
+        return { slotMap, conflictingCourseIds, conflictingSlots };
+      }
+
+      function renderManualPeriodPills() {
+        const grid = document.getElementById('periodPillsGrid');
+        const label = document.getElementById('selectedPeriodsLabel');
+        if (!grid || !label) return;
+
+        grid.innerHTML = '';
+        for (let p = 1; p <= 16; p++) {
+          const active = selectedManualPeriods.has(p);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(p);
+          btn.className = active
+            ? 'w-7 h-7 rounded-lg bg-[#0756CF] text-white font-mono text-xs font-semibold shadow-2xs transition cursor-pointer'
+            : 'w-7 h-7 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0756CF] text-slate-600 font-mono text-xs font-medium transition cursor-pointer';
+
+          btn.addEventListener('click', () => {
+            if (selectedManualPeriods.has(p)) {
+              selectedManualPeriods.delete(p);
+            } else {
+              selectedManualPeriods.add(p);
+            }
+            renderManualPeriodPills();
+          });
+          grid.appendChild(btn);
+        }
+
+        const formatted = formatPeriodRange([...selectedManualPeriods]);
+        label.textContent = formatted || 'Chưa chọn tiết';
+      }
+
+      function renderCourseList() {
+        const container = document.getElementById('courseListContainer');
+        const countEl = document.getElementById('courseCountLabel');
+        const conflictPill = document.getElementById('conflictSummaryPill');
+        if (!container || !countEl) return;
+
+        const { conflictingCourseIds } = detectConflicts(courses);
+        countEl.textContent = String(courses.length);
+
+        if (conflictPill) {
+          if (conflictingCourseIds.size > 0) {
+            conflictPill.classList.remove('hidden');
+          } else {
+            conflictPill.classList.add('hidden');
+          }
+        }
+
+        if (courses.length === 0) {
+          container.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Chưa có môn nào. Hãy dán lịch từ MyBK hoặc thêm thủ công ở trên.</div>';
+          return;
+        }
+
+        container.innerHTML = '';
+        courses.forEach((c, idx) => {
+          const palette = COURSE_PALETTE[idx % COURSE_PALETTE.length];
+          const isConflict = conflictingCourseIds.has(c.id);
+
+          const card = document.createElement('div');
+          card.className = isConflict
+            ? 'p-3 rounded-xl bg-rose-50/60 border border-rose-200 flex items-start justify-between gap-2.5 transition'
+            : 'p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-slate-300 flex items-start justify-between gap-2.5 transition';
+
+          const left = document.createElement('div');
+          left.className = 'min-w-0 flex-1';
+
+          const topLine = document.createElement('div');
+          topLine.className = 'flex items-center gap-2 flex-wrap';
+
+          const codeBadge = document.createElement('span');
+          codeBadge.className = `px-2 py-0.5 rounded-md border font-mono text-xs font-bold ${palette.bg} ${palette.border} ${palette.text}`;
+          codeBadge.textContent = c.maMon;
+
+          const groupBadge = document.createElement('span');
+          groupBadge.className = 'font-mono text-xs font-semibold text-slate-800';
+          groupBadge.textContent = c.nhom;
+
+          topLine.append(codeBadge, groupBadge);
+
+          if (isConflict) {
+            const warn = document.createElement('span');
+            warn.className = 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold';
+            warn.textContent = 'Trùng tiết';
+            topLine.appendChild(warn);
+          }
+
+          const subLine = document.createElement('div');
+          subLine.className = 'mt-1 text-[11.5px] text-slate-500';
+          if (c.sessions && c.sessions.length > 0) {
+            subLine.textContent = c.sessions
+              .map((s) => `${DAY_LABELS[s.day] || 'Thứ ' + s.day} (${formatPeriodRange(s.periods)})`)
+              .join(' · ');
+          } else {
+            subLine.textContent = 'Chưa khai báo tiết học';
+          }
+
+          left.append(topLine, subLine);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Xóa môn này';
+          delBtn.textContent = '✕';
+          delBtn.className = 'w-6 h-6 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center shrink-0 transition cursor-pointer';
+          delBtn.addEventListener('click', () => {
+            courses = courses.filter((item) => item.id !== c.id);
+            saveCourses();
+            refreshAll();
+            showToast(`Đã xóa ${c.maMon} (${c.nhom}).`);
+          });
+
+          card.append(left, delBtn);
+          container.appendChild(card);
+        });
+      }
+
+      function renderTimetable() {
+        const wrap = document.getElementById('timetableGridWrap');
+        const statsEl = document.getElementById('timetableStatsLine');
+        if (!wrap) return;
+
+        const { conflictingSlots } = detectConflicts(courses);
+        const activeDays = new Set();
+        const cellEntries = new Map(); // "day_period" -> Array<{ course, paletteIndex }>
+
+        courses.forEach((c, idx) => {
+          for (const s of c.sessions || []) {
+            activeDays.add(s.day);
+            for (const p of s.periods || []) {
+              const key = `${s.day}_${p}`;
+              if (!cellEntries.has(key)) cellEntries.set(key, []);
+              cellEntries.get(key).push({ course: c, paletteIndex: idx });
+            }
+          }
+        });
+
+        if (statsEl) {
+          const conflictText =
+            conflictingSlots.size > 0
+              ? `Trùng ${conflictingSlots.size} tiết`
+              : 'Không trùng lịch';
+          statsEl.textContent = `${courses.length} môn · ${activeDays.size} ngày học · ${conflictText}`;
+          statsEl.className =
+            conflictingSlots.size > 0
+              ? 'text-xs font-semibold text-rose-600'
+              : 'text-xs font-medium text-slate-500';
+        }
+
+        const days = [2, 3, 4, 5, 6, 7, 8];
+        const table = document.createElement('table');
+        table.className = 'w-full border-collapse text-[11px]';
+
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        headRow.className = 'bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-600';
+
+        const cornerTh = document.createElement('th');
+        cornerTh.className = 'py-2 px-2 font-mono font-semibold text-center border-r border-[#E2E8F0] w-12';
+        cornerTh.textContent = 'Tiết';
+        headRow.appendChild(cornerTh);
+
+        for (const d of days) {
+          const th = document.createElement('th');
+          th.className = 'py-2 px-1.5 font-semibold text-center border-r last:border-r-0 border-[#E2E8F0]';
+          th.textContent = d === 8 ? 'CN' : `Thứ ${d}`;
+          headRow.appendChild(th);
+        }
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        for (let p = 1; p <= 16; p++) {
+          const tr = document.createElement('tr');
+          tr.className = p === 6 || p === 12 ? 'border-b-2 border-slate-200' : 'border-b last:border-b-0 border-[#E2E8F0]';
+
+          const pTd = document.createElement('td');
+          pTd.className = 'py-1 px-1.5 font-mono text-[10.5px] font-medium text-slate-400 text-center bg-[#F8FAFC] border-r border-[#E2E8F0]';
+          pTd.textContent = String(p);
+          tr.appendChild(pTd);
+
+          for (const d of days) {
+            const td = document.createElement('td');
+            const key = `${d}_${p}`;
+            const entries = cellEntries.get(key) || [];
+            const isConflict = conflictingSlots.has(key);
+
+            td.className = 'p-0.5 align-middle border-r last:border-r-0 border-[#E2E8F0] h-7 min-w-[66px]';
+
+            if (entries.length > 0) {
+              const first = entries[0];
+              const pal = COURSE_PALETTE[first.paletteIndex % COURSE_PALETTE.length];
+              const pill = document.createElement('div');
+              pill.className = isConflict
+                ? 'px-1.5 py-0.5 rounded bg-rose-100 border border-rose-300 text-rose-800 font-mono text-[10px] font-bold truncate text-center'
+                : `px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold truncate text-center ${pal.bg} ${pal.border} ${pal.text}`;
+              pill.title = entries.map((e) => `${e.course.maMon} (${e.course.nhom})`).join(' + ');
+              pill.textContent =
+                entries.length > 1
+                  ? `${entries.map((e) => e.course.maMon).join('/')}`
+                  : `${first.course.maMon}`;
+              td.appendChild(pill);
+            }
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+
+        wrap.innerHTML = '';
+        wrap.appendChild(table);
+      }
+
+      // =========================================================================
+      // BIÊN DỊCH SCRIPT TỰ ĐỘNG ĐỔI MÔN CHẠY TRÊN CONSOLE MYBK
+      // =========================================================================
+      function buildGeneratedScript() {
+        const area = document.getElementById('generatedCodeArea');
+        if (!area) return;
+
+        const targets = courses.map((c) => ({
+          maMon: c.maMon,
+          nhomMoi: c.nhom
+        }));
+
+        const jsonTargets = JSON.stringify(targets, null, 4);
+
+        const scriptLines = [
+          '// ==UserScript==',
+          '// @name         HCMUT Auto-DK · Tự Động Ấn Nút Đổi Môn',
+          '// @namespace    local.hcmut.autodk.exchange',
+          '// @version      3.0.0',
+          '// @match        https://mybk.hcmut.edu.vn/dkmh/*',
+          '// @run-at       document-idle',
+          '// @grant        none',
+          '// ==/UserScript==',
+          '',
+          '(() => {',
+          '    "use strict";',
+          '',
+          '    if (window.__HCMUT_EXCHANGE_BOT__) {',
+          '        window.__HCMUT_EXCHANGE_BOT__.show();',
+          '        return;',
+          '    }',
+          '',
+          '    // Danh sách môn & nhóm đích được biên dịch từ HCMUT Auto-DK',
+          '    const TARGET_EXCHANGES = ' + jsonTargets + ';',
+          '',
+          '    const CONFIG = {',
+          '        baseDelayMs: 950,',
+          '        minDelayMs: 750,',
+          '        maxDelayMs: 3200,',
+          '        backoff503Ms: 4000,',
+          '        waitDialogMs: 3500,',
+          '        maxRounds: 50',
+          '    };',
+          '',
+          '    let running = false;',
+          '    let soundEnabled = true;',
+          '    let currentDelay = CONFIG.baseDelayMs;',
+          '    const alertedKeys = new Set();',
+          '',
+          '    const items = TARGET_EXCHANGES.map((t) => ({',
+          '        maMon: String(t.maMon || "").toUpperCase().trim(),',
+          '        nhomMoi: String(t.nhomMoi || "").toUpperCase().trim(),',
+          '        status: "Chờ chạy",',
+          '        reason: "Sẵn sàng tìm nút Đổi môn (⇄)",',
+          '        done: false,',
+          '        failedHard: false',
+          '    }));',
+          '',
+          '    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));',
+          '    const rand = (ms) => Math.floor(Math.random() * ms);',
+          '    const norm = (s) => String(s || "").normalize("NFC").replace(/\\s+/g, " ").trim();',
+          '',
+          '    // -------------------------------------------------------------------------',
+          '    // 1. CẢNH BÁO 3 LỚP (ÂM THANH WEB AUDIO + TOAST ĐỎ + DESKTOP NOTIFICATION)',
+          '    // -------------------------------------------------------------------------',
+          '    function playBeep(type) {',
+          '        if (!soundEnabled) return;',
+          '        try {',
+          '            const AudioCtx = window.AudioContext || window.webkitAudioContext;',
+          '            const ctx = new AudioCtx();',
+          '            const freqs = type === "success" ? [660, 880] : [300, 210];',
+          '            freqs.forEach((freq, idx) => {',
+          '                const osc = ctx.createOscillator();',
+          '                const gain = ctx.createGain();',
+          '                osc.type = type === "success" ? "sine" : "triangle";',
+          '                osc.frequency.value = freq;',
+          '                gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.16);',
+          '                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.15);',
+          '                osc.connect(gain);',
+          '                gain.connect(ctx.destination);',
+          '                osc.start(ctx.currentTime + idx * 0.16);',
+          '                osc.stop(ctx.currentTime + idx * 0.16 + 0.15);',
+          '            });',
+          '        } catch {}',
+          '    }',
+          '',
+          '    function sendDesktopNotify(title, body) {',
+          '        if (!("Notification" in window)) return;',
+          '        if (Notification.permission === "granted") {',
+          '            new Notification(title, { body });',
+          '        } else if (Notification.permission !== "denied") {',
+          '            Notification.requestPermission().then((p) => {',
+          '                if (p === "granted") new Notification(title, { body });',
+          '            });',
+          '        }',
+          '    }',
+          '',
+          '    const toastWrap = document.createElement("div");',
+          '    toastWrap.style.cssText = "position:fixed;top:16px;right:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-width:380px;font-family:system-ui,sans-serif";',
+          '    document.body.appendChild(toastWrap);',
+          '',
+          '    function notifyUser(title, detail, level, dedupeKey) {',
+          '        if (dedupeKey && alertedKeys.has(dedupeKey)) return;',
+          '        if (dedupeKey) alertedKeys.add(dedupeKey);',
+          '',
+          '        playBeep(level === "success" ? "success" : "error");',
+          '        sendDesktopNotify(title, detail);',
+          '',
+          '        const palette = {',
+          '            error: { bg: "#7f1d1d", border: "#ef4444", tag: "KHÔNG ĐỔI ĐƯỢC" },',
+          '            warn: { bg: "#78350f", border: "#f59e0b", tag: "ĐẦY CHỖ / CANH" },',
+          '            success: { bg: "#14532d", border: "#22c55e", tag: "ĐỔI THÀNH CÔNG" }',
+          '        }[level] || { bg: "#7f1d1d", border: "#ef4444", tag: "THÔNG BÁO" };',
+          '',
+          '        const card = document.createElement("div");',
+          '        card.style.cssText = "background:" + palette.bg + ";color:#fff;border-left:5px solid " + palette.border + ";border-radius:8px;padding:10px 12px;box-shadow:0 10px 25px rgba(0,0,0,.45);font-size:12.5px;line-height:1.45";',
+          '',
+          '        const head = document.createElement("div");',
+          '        head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px";',
+          '        const strong = document.createElement("strong");',
+          '        strong.textContent = "[" + palette.tag + "] " + title;',
+          '        const closeBtn = document.createElement("button");',
+          '        closeBtn.textContent = "✕";',
+          '        closeBtn.style.cssText = "background:transparent;border:none;color:#fecaca;cursor:pointer;font-size:14px;font-weight:bold";',
+          '        closeBtn.addEventListener("click", () => card.remove());',
+          '        head.append(strong, closeBtn);',
+          '',
+          '        const msg = document.createElement("div");',
+          '        msg.textContent = detail;',
+          '        card.append(head, msg);',
+          '        toastWrap.prepend(card);',
+          '    }',
+          '',
+          '    // -------------------------------------------------------------------------',
+          '    // 2. THEO DÕI XHR ĐỂ BẮT LỖI 503 HOẶC PHẢN HỒI TỪ SERVER',
+          '    // -------------------------------------------------------------------------',
+          '    let lastHttpStatus = 200;',
+          '    let lastServerMessage = "";',
+          '    const origOpen = XMLHttpRequest.prototype.open;',
+          '    const origSend = XMLHttpRequest.prototype.send;',
+          '',
+          '    XMLHttpRequest.prototype.open = function (method, url, ...rest) {',
+          '        this._url = String(url || "");',
+          '        return origOpen.call(this, method, url, ...rest);',
+          '    };',
+          '',
+          '    XMLHttpRequest.prototype.send = function (body) {',
+          '        this.addEventListener("load", () => {',
+          '            if (this._url.includes("/dkmh/")) {',
+          '                lastHttpStatus = this.status;',
+          '                if (this.status === 503 || this.status === 429) {',
+          '                    currentDelay = Math.min(currentDelay + 600, CONFIG.maxDelayMs);',
+          '                } else if (this.status === 200) {',
+          '                    currentDelay = Math.max(CONFIG.minDelayMs, currentDelay - 100);',
+          '                    const txt = norm(String(this.responseText || "").replace(/<[^>]*>/g, " "));',
+          '                    if (/trùng lịch|không đủ điều kiện|tiên quyết|ngoài thời gian|thành công/i.test(txt)) {',
+          '                        lastServerMessage = txt.slice(0, 160);',
+          '                    }',
+          '                }',
+          '            }',
+          '        });',
+          '        return origSend.call(this, body);',
+          '    };',
+          '',
+          '    // -------------------------------------------------------------------------',
+          '    // 3. TÌM NÚT ĐỔI MÔN (⇄) NẰM GIỮA SỐ TÍN CHỈ VÀ THÙNG RÁC TRÊN DANH SÁCH ĐÃ ĐK',
+          '    // -------------------------------------------------------------------------',
+          '    function findExchangeButtonForCourse(maMon) {',
+          '        const codeUpper = maMon.toUpperCase();',
+          '        const headers = [...document.querySelectorAll("div, tr, panel, .panel-heading, .card-header, td")];',
+          '        for (const box of headers) {',
+          '            const txt = norm(box.textContent).toUpperCase();',
+          '            if (!txt.includes(codeUpper + " -") && !txt.includes(codeUpper + "-")) continue;',
+          '            if (txt.length > 260) continue;',
+          '',
+          '            const clickables = [...box.querySelectorAll("a, button, i, span")].filter((el) => {',
+          '                const cls = String(el.className || "").toLowerCase();',
+          '                const title = String(el.getAttribute("title") || "").toLowerCase();',
+          '                const onclick = String(el.getAttribute("onclick") || "").toLowerCase();',
+          '                const text = norm(el.textContent);',
+          '                return (',
+          '                    cls.includes("exchange") ||',
+          '                    cls.includes("refresh") ||',
+          '                    cls.includes("retweet") ||',
+          '                    cls.includes("transfer") ||',
+          '                    cls.includes("swap") ||',
+          '                    cls.includes("edit") ||',
+          '                    title.includes("đổi") ||',
+          '                    title.includes("chuyển") ||',
+          '                    title.includes("hiệu chỉnh") ||',
+          '                    onclick.includes("hieuchinh") ||',
+          '                    text === "⇄" ||',
+          '                    text === "⇆"',
+          '                );',
+          '            });',
+          '',
+          '            if (clickables.length > 0) {',
+          '                const target = clickables[0].closest("a, button") || clickables[0];',
+          '                return target;',
+          '            }',
+          '',
+          '            // Fallback theo vị trí: nút đứng ngay trước nút thùng rác (trash / delete)',
+          '            const actionBtns = [...box.querySelectorAll("a, button")];',
+          '            for (let i = 0; i < actionBtns.length - 1; i++) {',
+          '                const nextHtml = (actionBtns[i + 1].innerHTML + " " + actionBtns[i + 1].className + " " + (actionBtns[i + 1].title || "")).toLowerCase();',
+          '                if (nextHtml.includes("trash") || nextHtml.includes("delete") || nextHtml.includes("xóa") || nextHtml.includes("remove")) {',
+          '                    return actionBtns[i];',
+          '                }',
+          '            }',
+          '        }',
+          '        return null;',
+          '    }',
+          '',
+          '    // -------------------------------------------------------------------------',
+          '    // 4. ĐỌC BẢNG hieuChinhKetQuaDangKyForm.action & BẤM "CHUYỂN NHÓM"',
+          '    // -------------------------------------------------------------------------',
+          '    async function waitForExchangeTable(maMon) {',
+          '        const start = Date.now();',
+          '        while (Date.now() - start < CONFIG.waitDialogMs) {',
+          '            const tables = [...document.querySelectorAll("table")];',
+          '            for (const tbl of tables) {',
+          '                const headerText = norm(tbl.textContent).toLowerCase();',
+          '                if (headerText.includes("nhóm lớp") && headerText.includes("số sv tối đa")) {',
+          '                    const wrapperText = norm(tbl.parentElement?.textContent || tbl.closest("div, form")?.textContent || "").toUpperCase();',
+          '                    if (wrapperText.includes(maMon.toUpperCase())) {',
+          '                        return tbl;',
+          '                    }',
+          '                }',
+          '            }',
+          '            await sleep(140);',
+          '        }',
+          '        return null;',
+          '    }',
+          '',
+          '    function closeExchangeModal() {',
+          '        const closeCandidates = [...document.querySelectorAll("button, a, span")].filter((el) => {',
+          '            if (el.offsetParent === null) return false;',
+          '            const t = norm(el.textContent).toLowerCase();',
+          '            const cls = String(el.className || "").toLowerCase();',
+          '            return t === "đóng" || t === "hủy" || t === "close" || cls.includes("close");',
+          '        });',
+          '        if (closeCandidates.length > 0) {',
+          '            closeCandidates[0].click();',
+          '        }',
+          '    }',
+          '',
+          '    async function processSingleExchange(item) {',
+          '        const btnExchange = findExchangeButtonForCourse(item.maMon);',
+          '        if (!btnExchange) {',
+          '            item.status = "Không thấy môn";',
+          '            item.reason = "Không tìm thấy nút Đổi môn (⇄) của " + item.maMon + " trong Danh sách đã đăng ký.";',
+          '            item.failedHard = true;',
+          '            notifyUser(item.maMon + " → " + item.nhomMoi, item.reason, "error", "no_btn_" + item.maMon);',
+          '            return;',
+          '        }',
+          '',
+          '        lastHttpStatus = 200;',
+          '        lastServerMessage = "";',
+          '        btnExchange.click();',
+          '',
+          '        const table = await waitForExchangeTable(item.maMon);',
+          '        if (!table) {',
+          '            if (lastHttpStatus === 503 || lastHttpStatus === 429) {',
+          '                item.status = "Nginx 503";',
+          '                item.reason = "Máy chủ quá tải khi mở danh sách đổi nhóm, tự lùi chờ.";',
+          '                await sleep(CONFIG.backoff503Ms + rand(400));',
+          '            } else {',
+          '                item.status = "Chưa tải bảng";',
+          '                item.reason = "Không mở được bảng hieuChinhKetQuaDangKyForm.action.";',
+          '            }',
+          '            return;',
+          '        }',
+          '',
+          '        const rows = [...table.querySelectorAll("tbody tr, tr")];',
+          '        let matchedRow = null;',
+          '        for (const tr of rows) {',
+          '            const cells = [...tr.querySelectorAll("td")].map((td) => norm(td.textContent));',
+          '            if (cells.length >= 6 && cells[0].toUpperCase() === item.nhomMoi) {',
+          '                matchedRow = { tr, cells };',
+          '                break;',
+          '            }',
+          '        }',
+          '',
+          '        if (!matchedRow) {',
+          '            closeExchangeModal();',
+          '            item.status = "Sai mã nhóm";',
+          '            item.reason = "Không tồn tại nhóm " + item.nhomMoi + " trong danh sách của " + item.maMon + ".";',
+          '            item.failedHard = true;',
+          '            notifyUser(item.maMon + " → " + item.nhomMoi, item.reason, "error", "bad_grp_" + item.maMon + "_" + item.nhomMoi);',
+          '            return;',
+          '        }',
+          '',
+          '        const maxSv = parseInt(matchedRow.cells[1], 10) || 0;',
+          '        const regSv = parseInt(matchedRow.cells[2], 10) || 0;',
+          '        const actionCell = matchedRow.tr.querySelector("td:last-child");',
+          '        const switchBtn = actionCell ? [...actionCell.querySelectorAll("a, button, input, span")].find((el) => norm(el.textContent).toLowerCase().includes("chuyển nhóm")) : null;',
+          '',
+          '        if (!switchBtn) {',
+          '            closeExchangeModal();',
+          '            if (maxSv > 0 && regSv >= maxSv) {',
+          '                item.status = "Đầy (" + regSv + "/" + maxSv + ")";',
+          '                item.reason = "Nhóm " + item.nhomMoi + " đã đủ sĩ số (" + regSv + "/" + maxSv + "), đang tiếp tục canh...";',
+          '                notifyUser(item.maMon + " → " + item.nhomMoi, item.reason, "warn", "full_" + item.maMon + "_" + item.nhomMoi);',
+          '            } else {',
+          '                item.status = "Đã ở nhóm này";',
+          '                item.reason = "Bạn đang ở sẵn nhóm " + item.nhomMoi + " hoặc nhóm không cho phép chuyển.";',
+          '                item.done = true;',
+          '            }',
+          '            return;',
+          '        }',
+          '',
+          '        // Bấm nút "Chuyển nhóm"',
+          '        lastServerMessage = "";',
+          '        switchBtn.click();',
+          '        await sleep(550);',
+          '',
+          '        // Tự bấm nút xác nhận OK / Đồng ý nếu MyBK hiện hộp thoại xác nhận trong DOM',
+          '        const confirmBtn = [...document.querySelectorAll("button, a, input[type=button]")].find((el) => {',
+          '            if (el.offsetParent === null) return false;',
+          '            const t = norm(el.textContent || el.value).toLowerCase();',
+          '            return t === "đồng ý" || t === "xác nhận" || t === "ok" || t === "lưu";',
+          '        });',
+          '        if (confirmBtn) {',
+          '            confirmBtn.click();',
+          '            await sleep(550);',
+          '        }',
+          '',
+          '        if (lastHttpStatus === 503 || lastHttpStatus === 429) {',
+          '            item.status = "Nginx 503";',
+          '            item.reason = "Gặp 503 khi xác nhận chuyển nhóm, đang thử lại...";',
+          '            await sleep(CONFIG.backoff503Ms + rand(400));',
+          '            return;',
+          '        }',
+          '',
+          '        const pageAlert = norm(document.querySelector(".alert-danger, .text-danger, .error, .toast-error")?.textContent || lastServerMessage);',
+          '        if (/trùng lịch|trùng tiết|không đủ điều kiện|tiên quyết|ngoài thời gian/i.test(pageAlert)) {',
+          '            closeExchangeModal();',
+          '            item.status = "Bị từ chối";',
+          '            item.reason = pageAlert;',
+          '            item.failedHard = true;',
+          '            notifyUser(item.maMon + " → " + item.nhomMoi, item.reason, "error", "reject_" + item.maMon + "_" + item.nhomMoi);',
+          '            return;',
+          '        }',
+          '',
+          '        item.status = "ĐÃ ĐỔI XONG";',
+          '        item.reason = "Đã chuyển sang nhóm " + item.nhomMoi + " (" + regSv + "/" + maxSv + ").";',
+          '        item.done = true;',
+          '        notifyUser(item.maMon + " → " + item.nhomMoi, item.reason, "success", "ok_" + item.maMon + "_" + item.nhomMoi);',
+          '    }',
+          '',
+          '    // -------------------------------------------------------------------------',
+          '    // 5. BẢNG ĐIỀU KHIỂN NỔI TRÊN TRANG MYBK',
+          '    // -------------------------------------------------------------------------',
+          '    const hud = document.createElement("div");',
+          '    hud.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:2147483646;width:390px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:12px;padding:12px;font:12px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.55)";',
+          '',
+          '    const header = document.createElement("div");',
+          '    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:8px";',
+          '    const titleEl = document.createElement("strong");',
+          '    titleEl.style.color = "#38bdf8";',
+          '    titleEl.textContent = "HCMUT Auto-DK · Đổi Nhóm Lớp";',
+          '',
+          '    const btns = document.createElement("div");',
+          '    btns.style.cssText = "display:flex;gap:5px";',
+          '    function mkBtn(txt, bg) {',
+          '        const b = document.createElement("button");',
+          '        b.textContent = txt;',
+          '        b.style.cssText = "background:" + bg + ";color:#fff;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:11.5px;font-weight:600";',
+          '        return b;',
+          '    }',
+          '    const btnRun = mkBtn("▶ Bắt đầu đổi môn", "#16a34a");',
+          '    const btnTest = mkBtn("🔔 Thử báo", "#d97706");',
+          '    const btnMute = mkBtn("🔊", "#475569");',
+          '    btns.append(btnRun, btnTest, btnMute);',
+          '    header.append(titleEl, btns);',
+          '',
+          '    const hintEl = document.createElement("div");',
+          '    hintEl.style.cssText = "color:#cbd5e1;font-size:11.5px;margin-bottom:8px";',
+          '    hintEl.textContent = "Sẵn sàng quét " + items.length + " môn trong Danh sách đã đăng ký.";',
+          '',
+          '    const listEl = document.createElement("div");',
+          '    listEl.style.cssText = "max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:5px";',
+          '',
+          '    hud.append(header, hintEl, listEl);',
+          '    document.body.appendChild(hud);',
+          '',
+          '    function renderHud(msg) {',
+          '        if (msg) hintEl.textContent = msg;',
+          '        btnRun.textContent = running ? "⏸ Dừng lại" : "▶ Bắt đầu đổi môn";',
+          '        btnRun.style.background = running ? "#dc2626" : "#16a34a";',
+          '        btnMute.textContent = soundEnabled ? "🔊" : "🔇";',
+          '',
+          '        listEl.innerHTML = "";',
+          '        for (const it of items) {',
+          '            const row = document.createElement("div");',
+          '            row.style.cssText = "background:#1e293b;padding:6px 8px;border-radius:6px";',
+          '            const top = document.createElement("div");',
+          '            top.style.cssText = "display:flex;justify-content:space-between;align-items:center";',
+          '            const left = document.createElement("span");',
+          '            left.innerHTML = "<b>" + it.maMon + "</b> → <span style=\\"color:#93c5fd\\">" + it.nhomMoi + "</span>";',
+          '            const right = document.createElement("span");',
+          '            right.style.fontWeight = "600";',
+          '            right.style.color = it.done ? "#4ade80" : it.failedHard ? "#f87171" : "#fbbf24";',
+          '            right.textContent = it.status;',
+          '            const sub = document.createElement("div");',
+          '            sub.style.cssText = "font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";',
+          '            sub.textContent = it.reason;',
+          '            top.append(left, right);',
+          '            row.append(top, sub);',
+          '            listEl.appendChild(row);',
+          '        }',
+          '    }',
+          '',
+          '    async function startExchangeLoop() {',
+          '        if (running) return;',
+          '        if ("Notification" in window && Notification.permission === "default") {',
+          '            Notification.requestPermission().catch(() => {});',
+          '        }',
+          '        running = true;',
+          '        renderHud("Đang chạy tự động đổi nhóm...");',
+          '',
+          '        for (let round = 1; round <= CONFIG.maxRounds && running; round++) {',
+          '            const pending = items.filter((i) => !i.done && !i.failedHard);',
+          '            if (pending.length === 0) {',
+          '                running = false;',
+          '                renderHud("Đã xử lý xong toàn bộ danh sách!");',
+          '                break;',
+          '            }',
+          '',
+          '            for (const item of pending) {',
+          '                if (!running) break;',
+          '                item.status = "Đang mở ⇄...";',
+          '                renderHud("Vòng " + round + " | Nhịp " + currentDelay + "ms | Còn " + pending.length + " môn");',
+          '                await processSingleExchange(item);',
+          '                renderHud();',
+          '                if (running) await sleep(currentDelay + rand(250));',
+          '            }',
+          '        }',
+          '        running = false;',
+          '        renderHud();',
+          '    }',
+          '',
+          '    btnRun.addEventListener("click", () => {',
+          '        if (running) {',
+          '            running = false;',
+          '            renderHud("Đã tạm dừng.");',
+          '        } else {',
+          '            startExchangeLoop();',
+          '        }',
+          '    });',
+          '    btnTest.addEventListener("click", () => {',
+          '        notifyUser("SK1003 → CC05", "Thử nghiệm cảnh báo khi lớp đầy hoặc đổi thất bại!", "error");',
+          '    });',
+          '    btnMute.addEventListener("click", () => {',
+          '        soundEnabled = !soundEnabled;',
+          '        if (soundEnabled) playBeep("success");',
+          '        renderHud();',
+          '    });',
+          '',
+          '    renderHud();',
+          '    window.__HCMUT_EXCHANGE_BOT__ = { show: () => { hud.style.display = "block"; } };',
+          '})();'
+        ];
+
+        area.value = scriptLines.join('\n');
+      }
+
+      // =========================================================================
+      // KHỞI TẠO & GẮN SỰ KIỆN GIAO DIỆN
+      // =========================================================================
+      function refreshAll() {
+        renderManualPeriodPills();
+        renderCourseList();
+        renderTimetable();
+        buildGeneratedScript();
+      }
+
+      function init() {
+        loadCourses();
+        refreshAll();
+
+        document.getElementById('btnParseCommit').addEventListener('click', () => {
+          const raw = document.getElementById('pasteInput').value.trim();
+          if (!raw) {
+            showToast('Vui lòng dán dữ liệu lịch học vào ô trước khi nạp.', true);
+            return;
+          }
+          const parsed = parseRawScheduleInput(raw);
+          if (parsed.length === 0) {
+            showToast('Không nhận diện được mã môn & nhóm lớp hợp lệ.', true);
+            return;
+          }
+          for (const item of parsed) {
+            const idx = courses.findIndex((c) => c.maMon === item.maMon);
+            if (idx >= 0) {
+              courses[idx] = item;
+            } else {
+              courses.push(item);
+            }
+          }
+          saveCourses();
+          refreshAll();
+          document.getElementById('pasteInput').value = '';
+          showToast(`Đã nạp ${parsed.length} môn vào danh sách đổi.`);
+        });
+
+        document.getElementById('btnLoadSample').addEventListener('click', () => {
+          courses = parseRawScheduleInput(SAMPLE_8_RAW);
+          saveCourses();
+          refreshAll();
+          showToast('Đã nạp lại dữ liệu mẫu 8 môn.');
+        });
+
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          courses = [];
+          saveCourses();
+          refreshAll();
+          showToast('Đã xóa toàn bộ danh sách môn.');
+        });
+
+        document.getElementById('manualAddForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const maMon = document.getElementById('inputMaMon').value.toUpperCase().trim();
+          const nhom = document.getElementById('inputNhomLop').value.toUpperCase().trim();
+          const day = parseInt(document.getElementById('selectDay').value, 10) || 2;
+          const periods = normalizePeriods([...selectedManualPeriods]);
+
+          if (!maMon || !nhom) {
+            showToast('Vui lòng nhập đầy đủ Mã môn và Nhóm lớp.', true);
+            return;
+          }
+
+          const existing = courses.find((c) => c.maMon === maMon && c.nhom === nhom);
+          if (existing) {
+            if (periods.length > 0) {
+              existing.sessions.push({ day, periods });
+            }
+            showToast(`Đã thêm buổi học mới cho ${maMon} (${nhom}).`);
+          } else {
+            const replaceIdx = courses.findIndex((c) => c.maMon === maMon);
+            const newEntry = {
+              id: `${maMon}_${nhom}_${Math.random().toString(36).slice(2, 7)}`,
+              maMon,
+              nhom,
+              sessions: periods.length > 0 ? [{ day, periods }] : []
+            };
+            if (replaceIdx >= 0) {
+              courses[replaceIdx] = newEntry;
+              showToast(`Đã cập nhật ${maMon} sang nhóm ${nhom}.`);
+            } else {
+              courses.push(newEntry);
+              showToast(`Đã thêm ${maMon} (${nhom}) vào danh sách đổi.`);
+            }
+          }
+
+          document.getElementById('inputMaMon').value = '';
+          document.getElementById('inputNhomLop').value = '';
+          saveCourses();
+          refreshAll();
+        });
+
+        document.getElementById('btnHeaderCopy').addEventListener('click', () => {
+          const code = document.getElementById('generatedCodeArea').value;
+          copyToClipboard(code, document.getElementById('headerCopyText'), 'Sao chép Script Đổi Môn');
+        });
+
+        document.getElementById('btnPanelCopy').addEventListener('click', () => {
+          const code = document.getElementById('generatedCodeArea').value;
+          copyToClipboard(code, document.getElementById('panelCopyText'), 'Sao chép Script');
+        });
+
+        document.getElementById('btnDownloadHtml').addEventListener('click', downloadSelfHtml);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
